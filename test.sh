@@ -1,40 +1,42 @@
-sudo apt-get update && sudo apt-get install -y smartmontools
+(
+set -e
+umask 077
 
+mkdir -p "$HOME/Tranolab/opnsense"
+cd "$HOME/Tranolab/opnsense"
 
-echo "=== BIOS ==="
-sudo dmidecode -s bios-version
+BASE="https://pkg.opnsense.org/releases/26.7"
+IMAGE="OPNsense-26.7-vga-amd64.img"
 
-echo "=== CPU ==="
-lscpu | grep -E 'Model name|^CPU\(s\):'
+echo "=== DOWNLOAD ==="
 
-echo "=== MEMORY ==="
-free -h
+wget -c "$BASE/$IMAGE.bz2"
+wget -c "$BASE/$IMAGE.sig"
+wget -c "$BASE/OPNsense-26.7.pub"
 
-echo "=== STORAGE ==="
-lsblk -d -o NAME,SIZE,MODEL,TRAN
+echo "=== SHA256 VALIDATION ==="
 
-echo "=== SSD SMART HEALTH ==="
-for disk in $(lsblk -dn -o NAME,TRAN | awk '$2=="sata"{print $1}'); do
-    echo "--- /dev/$disk ---"
-    sudo smartctl -H -A "/dev/$disk"
-done
+echo "d975ed876e0650f6a5bf30b2e97218c5eaa370bef6597b19f43e22c1b950d3fc  $IMAGE.bz2" \
+    | sha256sum --check --strict
 
-echo "=== NETWORK CONTROLLERS ==="
-lspci -nn | grep -i ethernet
+echo "=== EXTRACTION ==="
 
-echo "=== NETWORK INTERFACES ==="
-ip -br link
+bzip2 -dk "$IMAGE.bz2"
 
-echo "=== TPM ==="
-ls -l /dev/tpm*
+echo "=== SIGNATURE VALIDATION ==="
 
-echo "=== UEFI ==="
-test -d /sys/firmware/efi && echo "UEFI: OK"
+openssl base64 -d \
+    -in "$IMAGE.sig" \
+    -out image.sig
 
-echo "=== SECURE BOOT ==="
-mokutil --sb-state
+openssl dgst -sha256 \
+    -verify OPNsense-26.7.pub \
+    -signature image.sig \
+    "$IMAGE"
 
-echo "=== HARDWARE ERRORS ==="
-sudo dmesg --level=err,crit,alert,emerg
+echo "=== FINAL VALIDATION ==="
 
-echo "=== END OF HARDWARE AUDIT ==="
+ls -lh "$IMAGE"
+
+echo "SUCCESS: OPNsense image checks passed"
+)
