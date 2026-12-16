@@ -1,27 +1,5 @@
-cd "$HOME/Downloads"
+cd "$HOME/Downloads/protectli-firmware-updater-1.1.62"
 
-tar -xzf flashli.tar.gz
-
-cd protectli-firmware-updater-1.1.62
-
-pwd
-ls -lh
-
-
-
-echo "=== VP6650 FIRMWARE ==="
-find images -maxdepth 1 -type f -iname '*vp6650*' \
-    -exec ls -lh {} \; \
-    -exec sha256sum {} \;
-
-echo "=== FLASHLI CONFIGURATION ==="
-grep -in -A 15 -B 5 'vp6650' flashli/configurations.py
-
-echo "=== HARDWARE IDENTIFICATION ==="
-sudo dmidecode -s system-manufacturer
-sudo dmidecode -s system-product-name
-sudo dmidecode -s baseboard-product-name
-
-echo "=== CURRENT BIOS ==="
-sudo dmidecode -s bios-version
-sudo dmidecode -s bios-release-date
+echo "810c434bd0ce4018cd1dda3c591ddf67764b2a7929557742cd0f30dab7cf38dc  images/vp6650_ADZ6L514.bin" \
+  | sha256sum --check --strict \
+  && echo "SUCCESS: Official VP6650 AMI 1.80 firmware validated"
