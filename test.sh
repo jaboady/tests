@@ -1,46 +1,40 @@
-(
-    set -e
-    set -o pipefail
-    umask 077
+sudo apt-get update && sudo apt-get install -y smartmontools
 
-    cd "$HOME/Downloads"
 
-    echo "=== HARDWARE VALIDATION ==="
+echo "=== BIOS ==="
+sudo dmidecode -s bios-version
 
-    test "$(sudo dmidecode -s system-product-name)" = "VP6650"
+echo "=== CPU ==="
+lscpu | grep -E 'Model name|^CPU\(s\):'
 
-    test "$(sudo dmidecode -s bios-version)" = "1.30"
+echo "=== MEMORY ==="
+free -h
 
-    test -d /sys/firmware/efi
+echo "=== STORAGE ==="
+lsblk -d -o NAME,SIZE,MODEL,TRAN
 
-    echo "SUCCESS: Hardware and UEFI validated"
+echo "=== SSD SMART HEALTH ==="
+for disk in $(lsblk -dn -o NAME,TRAN | awk '$2=="sata"{print $1}'); do
+    echo "--- /dev/$disk ---"
+    sudo smartctl -H -A "/dev/$disk"
+done
 
-    echo "=== FLASHLI DOWNLOAD ==="
+echo "=== NETWORK CONTROLLERS ==="
+lspci -nn | grep -i ethernet
 
-    wget -O flashli.tar.gz \
-      https://github.com/protectli-root/protectli-firmware-updater/releases/download/v1.1.62/flashli.tar.gz
+echo "=== NETWORK INTERFACES ==="
+ip -br link
 
-    echo "=== FLASHLI SHA256 ==="
+echo "=== TPM ==="
+ls -l /dev/tpm*
 
-    echo "f091c6a8f055c2cc828c9fb1098d5c471e864122deb81e83b0a650d1a35fb54f  flashli.tar.gz" \
-      | sha256sum --check --strict
+echo "=== UEFI ==="
+test -d /sys/firmware/efi && echo "UEFI: OK"
 
-    echo "=== ARCHIVE VALIDATION ==="
+echo "=== SECURE BOOT ==="
+mokutil --sb-state
 
-    gzip -t flashli.tar.gz
+echo "=== HARDWARE ERRORS ==="
+sudo dmesg --level=err,crit,alert,emerg
 
-    tar -xzf flashli.tar.gz
-
-    cd protectli-firmware-updater-1.1.62
-
-    echo "=== FIRMWARE SHA256 ==="
-
-    echo "810c434bd0ce4018cd1dda3c591ddf67764b2a7929557742cd0f30dab7cf38dc  images/vp6650_ADZ6L514.bin" \
-      | sha256sum --check --strict
-
-    echo "=== FINAL VALIDATION ==="
-
-    echo "SUCCESS: Flashli validated"
-    echo "SUCCESS: AMI 1.80 firmware validated"
-    echo "SUCCESS: Pre-flash software checks passed"
-)
+echo "=== END OF HARDWARE AUDIT ==="
