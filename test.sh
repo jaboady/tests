@@ -1,42 +1,33 @@
-(
-set -e
-umask 077
+sudo bash <<'EOF'
 
-mkdir -p "$HOME/Tranolab/opnsense"
-cd "$HOME/Tranolab/opnsense"
+echo "=== BIOS VERSION ==="
+dmidecode -s bios-version
 
-BASE="https://pkg.opnsense.org/releases/26.7"
-IMAGE="OPNsense-26.7-vga-amd64.img"
+echo "=== BOOT MODE ==="
+if [ -d /sys/firmware/efi ]; then
+    echo "UEFI: OK"
+else
+    echo "UEFI: NOT DETECTED"
+fi
 
-echo "=== DOWNLOAD ==="
+echo "=== UEFI BOOT ENTRIES ==="
+efibootmgr -v
 
-wget -c "$BASE/$IMAGE.bz2"
-wget -c "$BASE/$IMAGE.sig"
-wget -c "$BASE/OPNsense-26.7.pub"
+echo "=== SECURE BOOT ==="
+mokutil --sb-state
 
-echo "=== SHA256 VALIDATION ==="
+echo "=== STORAGE ==="
+lsblk -o NAME,SIZE,TYPE,FSTYPE,MODEL,TRAN,MOUNTPOINT
 
-echo "d975ed876e0650f6a5bf30b2e97218c5eaa370bef6597b19f43e22c1b950d3fc  $IMAGE.bz2" \
-    | sha256sum --check --strict
+echo "=== PARTITION TABLES ==="
+fdisk -l /dev/sda /dev/sdb
 
-echo "=== EXTRACTION ==="
+echo "=== EFI VARIABLES ==="
+ls /sys/firmware/efi/efivars | grep -E '^Boot'
 
-bzip2 -dk "$IMAGE.bz2"
+echo "=== HARDWARE ERRORS ==="
+dmesg -T --level=err,crit,alert,emerg
 
-echo "=== SIGNATURE VALIDATION ==="
+echo "=== AUDIT COMPLETE ==="
 
-openssl base64 -d \
-    -in "$IMAGE.sig" \
-    -out image.sig
-
-openssl dgst -sha256 \
-    -verify OPNsense-26.7.pub \
-    -signature image.sig \
-    "$IMAGE"
-
-echo "=== FINAL VALIDATION ==="
-
-ls -lh "$IMAGE"
-
-echo "SUCCESS: OPNsense image checks passed"
-)
+EOF
