@@ -1,40 +1,27 @@
 cd "$HOME/Downloads"
 
-wget -qO flashli-release.json \
-  https://api.github.com/repos/protectli-root/protectli-firmware-updater/releases/tags/v1.1.62
+tar -xzf flashli.tar.gz
+
+cd protectli-firmware-updater-1.1.62
+
+pwd
+ls -lh
 
 
-python3 - <<'PY'
-import json
-import hashlib
 
-with open("flashli-release.json") as f:
-    release = json.load(f)
+echo "=== VP6650 FIRMWARE ==="
+find images -maxdepth 1 -type f -iname '*vp6650*' \
+    -exec ls -lh {} \; \
+    -exec sha256sum {} \;
 
-print("=== RELEASE INFORMATION ===")
-print("Version:", release["tag_name"])
-print("Published:", release["published_at"])
-print("Draft:", release["draft"])
-print("Prerelease:", release["prerelease"])
+echo "=== FLASHLI CONFIGURATION ==="
+grep -in -A 15 -B 5 'vp6650' flashli/configurations.py
 
-print("\n=== ARCHIVE VALIDATION ===")
+echo "=== HARDWARE IDENTIFICATION ==="
+sudo dmidecode -s system-manufacturer
+sudo dmidecode -s system-product-name
+sudo dmidecode -s baseboard-product-name
 
-asset = next(a for a in release["assets"]
-             if a["name"] == "flashli.tar.gz")
-
-with open("flashli.tar.gz", "rb") as f:
-    actual = "sha256:" + hashlib.sha256(f.read()).hexdigest()
-
-expected = asset.get("digest")
-
-print("EXPECTED:", expected)
-print("ACTUAL:  ", actual)
-
-if not expected:
-    print("PENDING: No official digest available")
-elif expected == actual:
-    print("SUCCESS: Flashli SHA256 validated")
-else:
-    print("ERROR: SHA256 mismatch")
-    raise SystemExit(1)
-PY
+echo "=== CURRENT BIOS ==="
+sudo dmidecode -s bios-version
+sudo dmidecode -s bios-release-date
